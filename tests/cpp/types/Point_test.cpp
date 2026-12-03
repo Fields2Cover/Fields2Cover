@@ -332,6 +332,31 @@ TEST(fields2cover_types_point, hashAgreesWithEquality) {
   EXPECT_EQ(std::hash<F2CPoint>()(a), std::hash<F2CPoint>()(b));
 }
 
+TEST(fields2cover_types_point, equalityOrderAndHashAgreeAtGridBoundary) {
+  // 4.9e-8 and 5.1e-8 are 2e-9 apart, which a 1e-7 tolerance calls equal,
+  // but they round to different 1e-7 cells of the hash. Equality, ordering
+  // and hash have to give the same answer for them.
+  F2CPoint a {4.9e-8, 0}, b {5.1e-8, 0};
+  const bool same_hash =
+      std::hash<F2CPoint>()(a) == std::hash<F2CPoint>()(b);
+  EXPECT_EQ(a == b, same_hash);
+  EXPECT_FALSE((a == b) && (a < b || b < a));
+  EXPECT_TRUE((a == b) || ((a < b) != (b < a)));
+
+  // Points that differ only in Z are ordered, not equivalent.
+  F2CPoint c {1, 1, 0}, d {1, 1, 1};
+  EXPECT_NE(c, d);
+  EXPECT_TRUE(c < d);
+  EXPECT_FALSE(d < c);
+
+  // A graph node is found again by any point equal to it.
+  F2CGraph2D g;
+  g.addEdge(a, F2CPoint(10, 10), 1);
+  F2CPoint a2 {4.9e-8 + 1e-10, 0};
+  ASSERT_EQ(a, a2);
+  EXPECT_TRUE(g.hasNode(a2));
+}
+
 TEST(fields2cover_types_point, survives_the_standard_algorithms) {
   // std::swap moves a into a temporary, then assigns b into a. Assigning to a
   // Point writes through its buffer, so a moved-from Point that kept no buffer

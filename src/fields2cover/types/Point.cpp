@@ -5,6 +5,7 @@
 //=============================================================================
 
 #include <memory>
+#include <tuple>
 #include "fields2cover/types/Point.h"
 
 namespace f2c::types {
@@ -51,9 +52,9 @@ std::ostream& operator<<(std::ostream& os, const Point& p) {
 }
 
 bool Point::operator==(const Point& b) const {
-  return (fabs(this->X() - b.X()) < 1e-7) && \
-         (fabs(this->Y() - b.Y()) < 1e-7) && \
-         (fabs(this->Z() - b.Z()) < 1e-7);
+  return quantizeCoord(this->X()) == quantizeCoord(b.X()) &&
+         quantizeCoord(this->Y()) == quantizeCoord(b.Y()) &&
+         quantizeCoord(this->Z()) == quantizeCoord(b.Z());
 }
 
 bool Point::operator!=(const Point& b) const {
@@ -61,8 +62,10 @@ bool Point::operator!=(const Point& b) const {
 }
 
 bool Point::operator<(const Point& b) const {
-  return ((this->X() < b.X()) ||
-      ((this->X() == b.X()) && (this->Y() < b.Y())));
+  return std::make_tuple(quantizeCoord(this->X()), quantizeCoord(this->Y()),
+                         quantizeCoord(this->Z())) <
+         std::make_tuple(quantizeCoord(b.X()), quantizeCoord(b.Y()),
+                         quantizeCoord(b.Z()));
 }
 
 Point Point::operator+(const Point& b) const {

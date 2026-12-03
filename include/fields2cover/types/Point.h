@@ -20,6 +20,14 @@
 
 namespace f2c::types {
 
+/// Coordinates are compared on a grid of 1e-7: two points are equal when
+/// their coordinates round to the same grid cell. Equality, ordering and
+/// std::hash all use this one rule, so equal points always hash alike and
+/// operator< is a strict weak ordering.
+inline int64_t quantizeCoord(double v) {
+  return std::llround(v * 1e7);
+}
+
 struct Point : public Geometry<OGRPoint, wkbPoint> {
  public:
   // Hidden from SWIG, which would also wrap the base copy/move constructors.
@@ -191,13 +199,13 @@ namespace std {
 template<>
 struct hash<f2c::types::Point> {
   inline size_t operator()(const f2c::types::Point& p) const {
-    // Quantized to the tolerance of Point::operator==, so that points which
-    // compare equal share a value. Coordinates are hashed, not summed:
+    // Same quantization as Point::operator==, so that points which compare
+    // equal share a value. Coordinates are hashed, not summed:
     // the sum overflows to undefined behaviour on negative coordinates.
     const int64_t coords[3] {
-      std::llround(p.getX() * 1e7),
-      std::llround(p.getY() * 1e7),
-      std::llround(p.getZ() * 1e7)};
+      f2c::types::quantizeCoord(p.getX()),
+      f2c::types::quantizeCoord(p.getY()),
+      f2c::types::quantizeCoord(p.getZ())};
     size_t h {1469598103934665603ULL};
     for (auto&& c : coords) {
       h = (h ^ static_cast<size_t>(c)) * 1099511628211ULL;
