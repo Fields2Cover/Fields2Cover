@@ -15,18 +15,25 @@
   <license>BSD-3</license>
 
   <buildtool_depend>cmake</buildtool_depend>
-  <depend>boost</depend>
-  <depend>eigen</depend>
+  <build_depend>boost</build_depend>
+  <build_depend>eigen</build_depend>
+  <build_depend>gtest</build_depend>
+  <build_depend>libgdal-dev</build_depend>
+  <build_depend>libgeos++-dev</build_depend>
+  <build_depend>tbb</build_depend>
+  <build_depend>tinyxml2</build_depend>
   <depend>git</depend>
-  <depend>libgdal-dev</depend>
-  <depend>libgeos++-dev</depend>
-  <depend>gtest</depend>
-  <depend>tbb</depend>
+  <depend>ortools_vendor</depend>
   <depend>python3</depend>
   <depend>python3-dev</depend>
-  <depend>tinyxml2</depend>
   <depend>swig</depend>
-  <depend>ortools_vendor</depend>
+  <build_export_depend>boost</build_export_depend>
+  <build_export_depend>eigen</build_export_depend>
+  <build_export_depend>gtest</build_export_depend>
+  <build_export_depend>libgdal-dev</build_export_depend>
+  <build_export_depend>libgeos++-dev</build_export_depend>
+  <build_export_depend>tbb</build_export_depend>
+  <build_export_depend>tinyxml2</build_export_depend>
   <exec_depend>python3-matplotlib</exec_depend>
   <exec_depend>python3-tk</exec_depend>
   <test_depend>gtest</test_depend>
