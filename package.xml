@@ -29,11 +29,9 @@
   <depend>swig</depend>
   <build_export_depend>boost</build_export_depend>
   <build_export_depend>eigen</build_export_depend>
-  <build_export_depend>gtest</build_export_depend>
   <build_export_depend>libgdal-dev</build_export_depend>
   <build_export_depend>libgeos++-dev</build_export_depend>
   <build_export_depend>tbb</build_export_depend>
-  <build_export_depend>tinyxml2</build_export_depend>
   <exec_depend>python3-matplotlib</exec_depend>
   <exec_depend>python3-tk</exec_depend>
   <test_depend>gtest</test_depend>
