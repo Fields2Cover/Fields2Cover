@@ -32,6 +32,7 @@
   <build_export_depend>libgdal-dev</build_export_depend>
   <build_export_depend>libgeos++-dev</build_export_depend>
   <build_export_depend>tbb</build_export_depend>
+  <exec_depend>libtbb</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
   <exec_depend>python3-matplotlib</exec_depend>
   <exec_depend>python3-tk</exec_depend>
   <test_depend>gtest</test_depend>
