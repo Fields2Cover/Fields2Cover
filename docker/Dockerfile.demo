@@ -1,0 +1,38 @@
+# Fields2Cover (RAL 2023) - headless replication demo, layered on the upstream image.
+#
+# Build (from the repo root):
+#   docker build --progress=plain -t osrr/fields2cover__fields2cover:upstream .
+#   docker build --progress=plain -f docker/Dockerfile.demo -t osrr/fields2cover__fields2cover:demo .
+# Run (CPU only, headless; results -> ./results):
+#   docker run --rm --cpus=3 --name osrr_f2c -v "$PWD/results:/results" osrr/fields2cover__fields2cover:demo
+#   (F2C_QUICK=1 -> reduced paper experiments; SKIP_TESTS=1 -> skip unit tests)
+#
+# The demo runs: ctest (C++ gtest suite), pytest (Python bindings), the 9 C++
+# and 9 Python tutorials, and docker/experiments/paper_experiments.py, which
+# re-runs the paper's three simulation experiments (Table II, Fig. 3, Fig. 4)
+# on synthetic convex fields (Nilsson's benchmark is not redistributed).
+# Ends with "[demo] RESULT: PASS|FAIL".
+ARG BASE=osrr/fields2cover__fields2cover:upstream
+FROM ${BASE}
+
+# Upstream image builds with BUILD_TUTORIALS=OFF; re-configure with tutorials on
+# (incremental build of the same tree, at most 3 jobs).
+WORKDIR /workspace/fields2cover/build
+RUN cmake -DBUILD_PYTHON=ON -DBUILD_TUTORIALS=ON -DBUILD_TESTING=ON \
+          -DBUILD_DOC=OFF -DCMAKE_BUILD_TYPE=Release .. \
+ && make -j3 && make install && ldconfig
+
+# Fix: the upstream image installs the SWIG module into
+# /usr/local/lib/python3.14/site-packages, which Ubuntu's python3 does not
+# search (it uses dist-packages) -> "No module named fields2cover".
+ENV PYTHONPATH=/usr/local/lib/python3.14/site-packages
+COPY docker /workspace/fields2cover/docker
+RUN chmod +x /workspace/fields2cover/docker/run_demo.sh \
+ && python3 -c "import fields2cover as f2c; print('f2c import OK', f2c.__file__)"
+
+# Headless: Visualizer::show() spawns gnuplot with its default (X11/Qt)
+# terminal and blocks ~1 min per call without a display; GNUTERM=dumb makes it
+# return immediately (save() still writes PNGs).
+ENV MPLBACKEND=Agg GNUTERM=dumb OUT=/results JOBS=3
+WORKDIR /workspace/fields2cover
+CMD ["/workspace/fields2cover/docker/run_demo.sh"]
