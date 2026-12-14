@@ -50,7 +50,7 @@ find_package(TinyXML2 REQUIRED)
 find_package(Threads REQUIRED)
 find_package(Gnuplot)
 find_package(GDAL 3.0 REQUIRED)
-find_package(Eigen3 REQUIRED)
+find_package(Boost)
 find_library(MATH_LIBRARY m)
 
 # Prefer the imported target from GEOS' CMake config (available since GEOS 3.8);
@@ -90,6 +90,7 @@ target_include_directories(Fields2Cover
 target_link_libraries(Fields2Cover
   PUBLIC
     GDAL::GDAL
+    Boost::headers
     ${CMAKE_THREAD_LIBS_INIT}
     ${F2C_GEOS_C_LIBRARY}
     ${MATH_LIBRARY}
