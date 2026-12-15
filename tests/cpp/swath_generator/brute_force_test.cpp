@@ -7,6 +7,8 @@
 #include <gtest/gtest.h>
 #include <iostream>
 #include <fstream>
+#include <algorithm>
+#include <vector>
 #include "fields2cover/utils/random.h"
 #include "fields2cover/types.h"
 #include "fields2cover/objectives/sg_obj/n_swath.h"
@@ -119,4 +121,51 @@ TEST(fields2cover_swath_brute_gen, bestSwathsCoverACellWithAHairlineSpur) {
   // covered: the cheapest angle producing nothing must not end the search.
   EXPECT_GT(sw_gen.generateBestSwaths(obj, 2.5, spiky).size(), 0)
       << "cell of area " << spiky.area() << " got no swaths";
+}
+
+static std::vector<double> sortedSwathYs(bool allow_overlap, double height) {
+  F2CCell rect(F2CLinearRing(
+      {{0, 0}, {10, 0}, {10, height}, {0, height}, {0, 0}}));
+  f2c::sg::BruteForce sw_gen;
+  sw_gen.setAllowOverlap(allow_overlap);
+  std::vector<double> ys;
+  for (auto&& s : sw_gen.generateSwaths(0.0, 0.7, rect)) {
+    ys.emplace_back(s.startPoint().getY());
+  }
+  std::sort(ys.begin(), ys.end());
+  return ys;
+}
+
+static void expectYs(const std::vector<double>& ys,
+    const std::vector<double>& expected) {
+  ASSERT_EQ(ys.size(), expected.size());
+  for (size_t i = 0; i < ys.size(); ++i) {
+    EXPECT_NEAR(ys[i], expected[i], 1e-6) << "swath " << i;
+  }
+}
+
+TEST(fields2cover_swath_brute_gen, allowOverlapCoversTheStripLeftAtTheBorder) {
+  // 3 m / 0.7 m leaves a 0.2 m strip after the fourth swath.
+  expectYs(sortedSwathYs(false, 3.0), {0.35, 1.05, 1.75, 2.45});
+  expectYs(sortedSwathYs(true, 3.0), {0.35, 1.05, 1.75, 2.45, 2.65});
+}
+
+TEST(fields2cover_swath_brute_gen, allowOverlapAddsNothingWhenNoStripIsLeft) {
+  // Exact fit: no strip, no duplicate swath.
+  expectYs(sortedSwathYs(true, 2.8), {0.35, 1.05, 1.75, 2.45});
+  // Strip wider than half the width: the last swath already covers it.
+  expectYs(sortedSwathYs(true, 3.2), sortedSwathYs(false, 3.2));
+  expectYs(sortedSwathYs(true, 3.2), {0.35, 1.05, 1.75, 2.45, 3.15});
+}
+
+TEST(fields2cover_swath_brute_gen, allowOverlapIgnoresARoundingStrip) {
+  // Exact fit once rotated: the strip left is rounding noise. A swath on top
+  // of the last one made the clipping drop every swath.
+  const double ang = 0.25 * M_PI;
+  F2CCell rect(F2CLinearRing(
+      {{0, 0}, {10, 0}, {10, 15 * 0.7}, {0, 15 * 0.7}, {0, 0}}));
+  rect = F2CPoint(0, 0).rotateFromPoint(ang, rect);
+  f2c::sg::BruteForce sw_gen;
+  sw_gen.setAllowOverlap(true);
+  EXPECT_EQ(sw_gen.generateSwaths(ang, 0.7, rect).size(), 15);
 }

@@ -73,6 +73,13 @@ F2CSwaths SwathGeneratorBase::generateSwaths(double angle,
     paths.addGeometry(F2CPoint(0.0, 0.0).rotateFromPoint(angle,
         seed_curve + F2CPoint(0.0, curve_y)));
   }
+  // The last line falls outside the field: cover the strip it leaves with a
+  // swath at the border, unless that strip is only rounding noise.
+  if (allow_overlap &&
+      field_height - (curve_y - 0.5 * op_width) > 1e-4 * op_width) {
+    paths.addGeometry(F2CPoint(0.0, 0.0).rotateFromPoint(angle,
+        seed_curve + F2CPoint(0.0, field_height - 0.5 * op_width)));
+  }
 
   F2CSwaths swaths;
   swaths.append(paths, poly, op_width, f2c::types::SwathType::MAINLAND);
