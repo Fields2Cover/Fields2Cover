@@ -43,6 +43,21 @@ class PathPlanning {
   /// Radius swept by a turn with continuous curvature. Wider than the minimum
   /// turning radius, as the clothoid ramps spend part of the deflection.
   static double getSmoothTurningRadius(const F2CRobot& robot);
+
+  /// Indices of the states of a path that lie outside an area: beyond its
+  /// border or inside one of its holes (obstacles). States on the border
+  /// count as inside.
+  ///
+  /// Turns are built from start/end poses only, so a turn can swing out of
+  /// the headland or through an obstacle. Use this to detect those cases.
+  ///
+  /// @param path Path to check.
+  /// @param area Area the path should stay in, e.g. the field with the
+  ///     obstacles as holes.
+  /// @return Indices into path.getStates(), in increasing order. Empty if
+  ///     the whole path is inside the area.
+  static std::vector<size_t> findStatesOutside(const F2CPath& path,
+      const F2CCells& area);
 };
 
 }  // namespace f2c::pp
