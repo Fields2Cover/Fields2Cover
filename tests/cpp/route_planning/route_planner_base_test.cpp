@@ -5,6 +5,7 @@
 //=============================================================================
 
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <random>
 #include "fields2cover/types.h"
 #include "fields2cover/objectives/rp_obj/direct_dist_path_obj.h"
@@ -167,4 +168,131 @@ TEST(fields2cover_rp_route_plan_base, genRouteKeepsItsCallShapes) {
   EXPECT_EQ(two_args.length(), five_args.length());
   EXPECT_EQ(two_args.length(), seven_args.length());
   EXPECT_EQ(two_args.asLineString().size(), seven_args.asLineString().size());
+}
+
+namespace {
+
+// Field 0..30 x 0..40 with 10 vertical swaths 3 m apart, x = 1.5 .. 28.5.
+F2CSwathsByCells parallelSwaths(const F2CCells& cells, int n) {
+  F2CSwaths swaths;
+  for (int i = 0; i < n; ++i) {
+    double x = 1.5 + 3.0 * i;
+    swaths.append(F2CLineString({F2CPoint(x, 1), F2CPoint(x, 39)}), cells, 3);
+  }
+  F2CSwathsByCells swaths_by_cells;
+  swaths_by_cells.emplace_back(swaths);
+  return swaths_by_cells;
+}
+
+// Swaths of the route, in the order they are driven.
+F2CSwaths drivenSwaths(const F2CRoute& route) {
+  F2CSwaths order;
+  for (size_t i = 0; i < route.sizeVectorSwaths(); ++i) {
+    order.append(route.getSwaths(i));
+  }
+  return order;
+}
+
+// Narrowest U-turn the route asks for, between consecutive swaths.
+double narrowestUTurn(const F2CRoute& route) {
+  F2CSwaths order = drivenSwaths(route);
+  double narrowest = 1e9;
+  for (size_t i = 0; i + 1 < order.size(); ++i) {
+    narrowest = std::min(narrowest,
+        order.at(i).endPoint().distance(order.at(i + 1).startPoint()));
+  }
+  return narrowest;
+}
+
+}  // namespace
+
+TEST(fields2cover_rp_route_plan_base, minTurnWidthDefaultsToZero) {
+  f2c::rp::RoutePlannerBase route_planner;
+  EXPECT_EQ(route_planner.getMinTurnWidth(), 0.0);
+  route_planner.setMinTurnWidth(6.0);
+  EXPECT_EQ(route_planner.getMinTurnWidth(), 6.0);
+}
+
+TEST(fields2cover_rp_route_plan_base, minTurnWidthSkipsSwaths) {
+  F2CCells cells {F2CCell(F2CLinearRing({
+      F2CPoint(0, 0), F2CPoint(30, 0), F2CPoint(30, 40), F2CPoint(0, 40),
+      F2CPoint(0, 0)}))};
+  F2CSwathsByCells swaths = parallelSwaths(cells, 10);
+
+  f2c::rp::RoutePlannerBase route_planner;
+  F2CRoute adjacent = route_planner.genRoute(cells, swaths);
+  ASSERT_EQ(drivenSwaths(adjacent).size(), 10);
+  // Without a width the optimizer joins neighbours, 3 m apart.
+  EXPECT_NEAR(narrowestUTurn(adjacent), 3.0, 1e-6);
+
+  route_planner.setMinTurnWidth(6.0);
+  F2CRoute skipping = route_planner.genRoute(cells, swaths);
+  ASSERT_EQ(drivenSwaths(skipping).size(), 10);
+  // With 6 m, no U-turn joins neighbours: every swath is still covered.
+  EXPECT_GE(narrowestUTurn(skipping), 6.0 - 1e-6);
+}
+
+TEST(fields2cover_rp_route_plan_base, minTurnWidthWithoutRedirect) {
+  F2CCells cells {F2CCell(F2CLinearRing({
+      F2CPoint(0, 0), F2CPoint(30, 0), F2CPoint(30, 40), F2CPoint(0, 40),
+      F2CPoint(0, 0)}))};
+  F2CSwathsByCells swaths = parallelSwaths(cells, 10);
+  // Alternate directions, as a boustrophedon field book would give them.
+  for (size_t i = 1; i < swaths[0].size(); i += 2) {
+    swaths[0].at(i).reverse();
+  }
+
+  f2c::rp::RoutePlannerBase route_planner;
+  route_planner.setMinTurnWidth(6.0);
+  F2CRoute route = route_planner.genRoute(cells, swaths, false, 1e-4, false);
+  ASSERT_EQ(drivenSwaths(route).size(), 10);
+  EXPECT_GE(narrowestUTurn(route), 6.0 - 1e-6);
+}
+
+TEST(fields2cover_rp_route_plan_base, minTurnWidthStillCoversTwoSwaths) {
+  F2CCells cells {F2CCell(F2CLinearRing({
+      F2CPoint(0, 0), F2CPoint(6, 0), F2CPoint(6, 40), F2CPoint(0, 40),
+      F2CPoint(0, 0)}))};
+  F2CSwathsByCells swaths = parallelSwaths(cells, 2);
+
+  f2c::rp::RoutePlannerBase route_planner;
+  route_planner.setMinTurnWidth(6.0);
+  F2CRoute route = route_planner.genRoute(cells, swaths);
+  // Only a narrow turn joins them, so it is used rather than dropping one.
+  EXPECT_EQ(drivenSwaths(route).size(), 2);
+}
+
+// Rows at 45 degrees meet the border and the obstacle at an angle. Skipping
+// swaths must not trade the narrow U-turns for sideways steps round a corner,
+// which the path can only drive as square corners.
+TEST(fields2cover_rp_route_plan_base, minTurnWidthOnSlantedRows) {
+  F2CCell field {F2CLinearRing({
+      F2CPoint(0, 0), F2CPoint(300, 0), F2CPoint(300, 200), F2CPoint(0, 200),
+      F2CPoint(0, 0)})};
+  field.addRing(F2CLinearRing({
+      F2CPoint(60, 50), F2CPoint(72, 50), F2CPoint(72, 62), F2CPoint(60, 62),
+      F2CPoint(60, 50)}));
+  field.addRing(F2CLinearRing({
+      F2CPoint(220, 60), F2CPoint(235, 60), F2CPoint(235, 70),
+      F2CPoint(220, 70), F2CPoint(220, 60)}));
+  f2c::hg::ConstHL const_hl;
+  F2CCells mainland = const_hl.generateHeadlands(F2CCells(field), 10.0);
+  F2CRobot robot(2.0, 3.0);
+  robot.setMinTurningRadius(3.0);
+  f2c::sg::BruteForce bf;
+  F2CSwathsByCells swaths = bf.generateSwaths(M_PI / 4.0, 3.0, mainland);
+
+  f2c::pp::PathPlanning path_planner;
+  f2c::pp::DubinsCurves dubins;
+  f2c::rp::RoutePlannerBase next_row;
+  F2CRoute route_before = next_row.genRoute(mainland, swaths);
+  F2CPath before = path_planner.planPath(robot, route_before, dubins);
+
+  f2c::rp::RoutePlannerBase skip_row;
+  skip_row.setMinTurnWidth(6.0);
+  F2CRoute route_after = skip_row.genRoute(mainland, swaths);
+  F2CPath after = path_planner.planPath(robot, route_after, dubins);
+
+  EXPECT_EQ(drivenSwaths(route_after).size(), swaths.sizeTotal());
+  EXPECT_LE(after.countSharpTurns(), before.countSharpTurns());
 }
