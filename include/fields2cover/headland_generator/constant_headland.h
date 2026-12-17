@@ -27,6 +27,26 @@ class ConstHL : public HeadlandGeneratorBase {
   F2CCells generateHeadlands(
     const F2CCells& field, double dist_headland) override;
 
+  /// Generate the mainland with one distance from the exterior border of
+  /// each cell and another from its obstacles (interior rings).
+  ///
+  /// The exterior border is shrunk by \a dist_border, each obstacle is
+  /// grown by \a dist_obstacles, and the grown obstacles are taken out of
+  /// the shrunk border. Obstacles that meet once grown merge, and a cell
+  /// can split into several cells. With equal distances the result is the
+  /// one of generateHeadlands(field, dist).
+  ///
+  /// \a dist_obstacles controls the geometric clearance around obstacles.
+  /// Additional clearance may be required for vehicle turning, depending
+  /// on the row order and turning model.
+  ///
+  /// @param field Borders of the field and the obstacles on it.
+  /// @param dist_border Distance from the exterior border of each cell.
+  /// @param dist_obstacles Distance from each obstacle (interior ring).
+  /// @return Mainland area
+  F2CCells generateHeadlands(
+    const F2CCells& field, double dist_border, double dist_obstacles);
+
   /// Generate headland area of the field for a given number of swaths
   ///   with given width.
   /// @param field Borders of the field and the obstacles on it.

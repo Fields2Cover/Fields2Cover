@@ -36,3 +36,22 @@ def test_fields2cover_hl_const_gen_borderArea():
   extra_hl = hl_gen.generateHeadlands(field.getField(), -10.0);
   assert (field.area() < extra_hl.area());
 
+
+
+def rect(x0, y0, x1, y1):
+  ring = f2c.LinearRing()
+  for x, y in [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]:
+    ring.addPoint(x, y)
+  return ring
+
+def test_fields2cover_hl_const_gen_obstacleWidth():
+  hl_gen = f2c.HG_Const_gen()
+  field = f2c.Cells(f2c.Cell(rect(0, 0, 100, 100)))
+  field.addRing(0, rect(45, 45, 55, 55))
+
+  mainland = hl_gen.generateHeadlands(field, 10.0, 2.0)
+  assert mainland.area() == pytest.approx(80 * 80 - 14 * 14)
+  assert mainland.size() == 1
+
+  assert hl_gen.generateHeadlands(field, 4.0, 4.0).area() == \
+      pytest.approx(hl_gen.generateHeadlands(field, 4.0).area())

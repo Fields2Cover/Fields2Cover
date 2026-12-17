@@ -14,6 +14,30 @@ F2CCells ConstHL::generateHeadlands(
   return field.buffer(-dist_headland);
 }
 
+F2CCells ConstHL::generateHeadlands(
+    const F2CCells& field, double dist_border, double dist_obstacles) {
+  if (dist_border == dist_obstacles) {
+    return generateHeadlands(field, dist_border);
+  }
+  F2CCells mainland;
+  for (auto&& cell : field) {
+    F2CCells inner =
+      F2CCells(F2CCell(cell.getExteriorRing())).buffer(-dist_border);
+    F2CCells obstacles;
+    for (size_t i = 0; i + 1 < cell.size(); ++i) {
+      obstacles = obstacles.unionOp(
+        F2CCells(F2CCell(cell.getInteriorRing(i))).buffer(dist_obstacles));
+    }
+    if (!obstacles.isEmpty()) {
+      inner = inner.difference(obstacles);
+    }
+    for (auto&& c : inner) {
+      mainland.addGeometry(c);
+    }
+  }
+  return mainland;
+}
+
 F2CCells ConstHL::generateHeadlandArea(
     const F2CCells& field, double swath_width, int n_swaths) {
   return field.buffer(-swath_width * n_swaths);
