@@ -9,6 +9,7 @@
 #include <ortools/constraint_solver/routing_index_manager.h>
 #include <ortools/constraint_solver/routing_parameters.h>
 #include <math.h>
+#include <cmath>
 #include <utility>
 #include <vector>
 #include <limits>
@@ -48,6 +49,14 @@ F2CRoute RoutePlannerBase::genRouteImpl(
 
 void RoutePlannerBase::setStartAndEndPoint(const F2CPoint& p) {
   this->r_start_end = p;
+}
+
+void RoutePlannerBase::setMinTurnWidth(double width) {
+  this->min_turn_width_ = width;
+}
+
+double RoutePlannerBase::getMinTurnWidth() const {
+  return this->min_turn_width_;
 }
 
 F2CGraph2D RoutePlannerBase::createShortestGraph(
@@ -128,6 +137,74 @@ F2CGraph2D RoutePlannerBase::createCoverageGraph(
     }
   }
 
+  // Cost of driving from the end `from` of a swath, entered from
+  // `from_other`, to the end `to` of a swath, left through `to_other`.
+  // Links the vehicle cannot drive as a simple turn get a cost no ordinary
+  // connection reaches:
+  //  - a U-turn narrower than min_turn_width_;
+  //  - a short link that keeps the heading but steps sideways with too little
+  //    room ahead for an S-curve. With R = min_turn_width_ / 2, a sideways
+  //    step L needs sqrt(L * (4R - L)) ahead (2R once L reaches 2R);
+  //  - a short link that keeps the heading but whose headland path is a
+  //    detour, longer than the straight line between its ends.
+  // The last two go round a corner of the field or of an obstacle, where the
+  // path is left with a square corner. A link that carries straight on along
+  // the headland is never penalized.
+  // The extra cost is the cost of 1 km of driving: far above any ordinary
+  // link, but far below the cost shortestPathCost gives a pair of points
+  // with no headland path between them (1 << 30). Were it close to that,
+  // a route avoiding many such links would rather take one with no path,
+  // which the path planner then drives straight, across whatever is between.
+  constexpr int64_t narrow_turn_penalty {1000000};
+  auto linkCost = [this, &shortest_graph, narrow_turn_penalty, d_tol] (
+      const F2CPoint& from_other, const F2CPoint& from,
+      const F2CPoint& to, const F2CPoint& to_other) -> int64_t {
+    int64_t cost = shortest_graph.shortestPathCost(from, to);
+    const double width = this->min_turn_width_;
+    const double hop = from.distance(to);
+    if (width <= 0.0 || hop >= 2.0 * width) {
+      return cost;
+    }
+    F2CPoint dir_out = from - from_other;
+    F2CPoint dir_in = to_other - to;
+    const double dir_dot =
+        dir_out.getX() * dir_in.getX() + dir_out.getY() * dir_in.getY();
+    if (dir_dot < 0.0) {
+      if (hop < width) {
+        cost += narrow_turn_penalty;
+      }
+      return cost;
+    }
+    const double out_len = from.distance(from_other);
+    if (out_len <= d_tol || hop <= d_tol) {
+      return cost;
+    }
+    const F2CPoint gap = to - from;
+    const double forward =
+        (dir_out.getX() * gap.getX() + dir_out.getY() * gap.getY()) / out_len;
+    const double sideways = std::fabs(
+        dir_out.getX() * gap.getY() - dir_out.getY() * gap.getX()) / out_len;
+    const double radius = 0.5 * width;
+    const double room = (sideways >= 2.0 * radius) ? 2.0 * radius :
+        std::sqrt(sideways * (4.0 * radius - sideways));
+    if (sideways > d_tol && forward < room) {
+      return cost + narrow_turn_penalty;
+    }
+    F2CGraph2D direct;
+    direct.addEdge(from, to);
+    const int64_t straight = direct.shortestPathCost(from, to);
+    if (cost > straight + straight / 20 + 1) {
+      cost += narrow_turn_penalty;
+    }
+    return cost;
+  };
+  auto addLink = [&g, &linkCost] (
+      const F2CPoint& a_other, const F2CPoint& a,
+      const F2CPoint& b, const F2CPoint& b_other) {
+    g.addDirectedEdge(a, b, linkCost(a_other, a, b, b_other));
+    g.addDirectedEdge(b, a, linkCost(b_other, b, a, a_other));
+  };
+
   for (const auto& swaths1 : swaths_by_cells) {
     for (const auto& s1 : swaths1) {
       auto s1_s = s1.startPoint();
@@ -137,12 +214,12 @@ F2CGraph2D RoutePlannerBase::createCoverageGraph(
           auto s2_s = s2.startPoint();
           auto s2_e = s2.endPoint();
           if (redirect_swaths) {
-            g.addEdge(s1_s, s2_s, shortest_graph);
-            g.addEdge(s1_e, s2_e, shortest_graph);
-            g.addEdge(s1_s, s2_e, shortest_graph);
-            g.addEdge(s1_e, s2_s, shortest_graph);
+            addLink(s1_e, s1_s, s2_s, s2_e);
+            addLink(s1_s, s1_e, s2_e, s2_s);
+            addLink(s1_e, s1_s, s2_e, s2_s);
+            addLink(s1_s, s1_e, s2_s, s2_e);
           } else {
-            g.addDirectedEdge(s1_e, s2_s, shortest_graph);
+            g.addDirectedEdge(s1_e, s2_s, linkCost(s1_s, s1_e, s2_s, s2_e));
           }
         }
       }

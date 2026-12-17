@@ -59,6 +59,32 @@ class RoutePlannerBase : public RouteGeneratorBase {
   /// Set the start and the end of the route.
   void setStartAndEndPoint(const F2CPoint& p);
 
+  /// Set the narrowest U-turn the vehicle can drive between two swaths.
+  ///
+  /// A U-turn joins two swaths that run in opposite directions. When the
+  /// ends it joins are closer than \a width, the vehicle cannot drive it as
+  /// a simple turn: a forward-only vehicle with turning radius R needs about
+  /// 2R, and a narrower turn loops out further into the headland or into an
+  /// obstacle. A short link that keeps the heading cannot be driven either
+  /// when it steps sideways with too little room ahead for an S-curve of
+  /// radius width / 2, or when its headland path is a detour: it goes round
+  /// a corner of the field or of an obstacle and the path is left with a
+  /// square corner there. These links get a large extra cost, so the
+  /// optimizer skips swaths when it can and only uses them when nothing else
+  /// covers the field. Links that carry straight on are not affected. The
+  /// route itself keeps the real connections. Zero, the default, disables
+  /// the penalty.
+  ///
+  /// Meant for forward-only turning (e.g. Dubins). A vehicle that can
+  /// reverse (e.g. Reeds-Shepp) turns between adjacent swaths in less room
+  /// than a skipped-swath half circle needs, so leave it at zero there.
+  ///
+  /// @param width Narrowest U-turn width, e.g. 2 * min turning radius.
+  void setMinTurnWidth(double width);
+
+  /// Narrowest U-turn width set by setMinTurnWidth. Zero if not set.
+  double getMinTurnWidth() const;
+
   /// Create graph to compute the shortest path between two points
   ///   in the headlands.
   ///
@@ -105,6 +131,7 @@ class RoutePlannerBase : public RouteGeneratorBase {
 
  protected:
   std::optional<F2CPoint> r_start_end;
+  double min_turn_width_ {0.0};
 
  private:
   /// Shared body of both genRoute overloads.

@@ -59,3 +59,32 @@ def test_fields2cover_route_planner_base_simple_example():
 
 
 
+
+
+def test_fields2cover_route_planner_base_minTurnWidth():
+  ring = f2c.LinearRing()
+  for x, y in [(0, 0), (30, 0), (30, 40), (0, 40), (0, 0)]:
+    ring.addPoint(x, y)
+  cells = f2c.Cells(f2c.Cell(ring))
+  swaths = f2c.Swaths()
+  for i in range(10):
+    line = f2c.LineString()
+    line.addPoint(1.5 + 3 * i, 1)
+    line.addPoint(1.5 + 3 * i, 39)
+    swaths.append(line, cells, 3)
+  swaths_by_cells = f2c.SwathsByCells()
+  swaths_by_cells.push_back(swaths)
+
+  route_planner = f2c.RP_RoutePlannerBase()
+  assert route_planner.getMinTurnWidth() == 0.0
+  route_planner.setMinTurnWidth(6.0)
+  near(route_planner.getMinTurnWidth(), 6.0)
+  route = route_planner.genRoute(cells, swaths_by_cells)
+
+  order = f2c.Swaths()
+  for i in range(route.sizeVectorSwaths()):
+    order.append(route.getSwaths(i))
+  assert order.size() == 10
+  for i in range(order.size() - 1):
+    gap = order.at(i).endPoint().distance(order.at(i + 1).startPoint())
+    assert gap >= 6.0 - 1e-6
