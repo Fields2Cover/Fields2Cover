@@ -95,7 +95,7 @@ target_link_libraries(Fields2Cover
     ${MATH_LIBRARY}
   PRIVATE
     ortools::ortools
-    nlohmann_json::nlohmann_json
+    $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>
     tinyxml2::tinyxml2
     steering_functions
     matplot
@@ -124,7 +124,14 @@ f2c_set_compiler_options(Fields2Cover)
 include(GNUInstallDirs)
 set(F2C_INSTALL_CMAKEDIR ${CMAKE_INSTALL_LIBDIR}/cmake/Fields2Cover)
 
-install(TARGETS Fields2Cover steering_functions matplot
+# A static matplot carries its private deps into the export set; matplot only
+# exports them itself when it is the top-level project.
+set(F2C_EXPORTED_TARGETS Fields2Cover steering_functions matplot)
+if(NOT BUILD_SHARED_LIBS)
+  list(APPEND F2C_EXPORTED_TARGETS cimg nodesoup)
+endif()
+
+install(TARGETS ${F2C_EXPORTED_TARGETS}
   EXPORT Fields2CoverTargets
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
