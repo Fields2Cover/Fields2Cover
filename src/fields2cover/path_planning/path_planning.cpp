@@ -371,5 +371,17 @@ double PathPlanning::getSmoothTurningRadius(const F2CRobot& robot) {
   return robot.getSmoothTurningRadius();
 }
 
+std::vector<size_t> PathPlanning::findStatesOutside(const F2CPath& path,
+    const F2CCells& area) {
+  std::vector<size_t> outside;
+  const auto& states = path.getStates();
+  for (size_t i = 0; i < states.size(); ++i) {
+    if (states[i].point.disjoint(area)) {
+      outside.emplace_back(i);
+    }
+  }
+  return outside;
+}
+
 }  // namespace f2c::pp
 
