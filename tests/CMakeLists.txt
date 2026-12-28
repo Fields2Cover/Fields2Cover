@@ -34,7 +34,19 @@ add_test(
   COMMAND unittests
   WORKING_DIRECTORY ${UNIT_TEST_BIN_OUTPUT_DIR}
 )
-add_dependencies(check unittests)
+
+foreach(collision OFF ON)
+  add_test(
+    NAME cmake_check_target_${collision}
+    COMMAND ${CMAKE_COMMAND}
+      -DF2C_TEST_TARGETS_FILE=${PROJECT_SOURCE_DIR}/cmake/F2CTestTargets.cmake
+      -DTEST_BINARY_DIR=${CMAKE_CURRENT_BINARY_DIR}/check-target-${collision}
+      -DCHECK_COLLISION=${collision}
+      -DTEST_GENERATOR=${CMAKE_GENERATOR}
+      -DTEST_CONFIG=$<CONFIG>
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/check_target.cmake
+  )
+endforeach()
 
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
   set(GCOVR_ADDITIONAL_ARGS

@@ -191,10 +191,8 @@ if(BUILD_TESTING AND GNUPLOT_FOUND)
   find_package(GTest REQUIRED)
   include(CTest)
   enable_testing()
-  add_custom_target(check COMMAND
-    GTEST_COLOR=1 ${CMAKE_CTEST_COMMAND} --verbose --test-dir tests/
-  )
   add_subdirectory(tests)
+  include(cmake/F2CTestTargets.cmake)
 endif(BUILD_TESTING AND GNUPLOT_FOUND)
 
 #####################################################
