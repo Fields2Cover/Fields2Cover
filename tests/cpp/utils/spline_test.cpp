@@ -25,4 +25,17 @@ TEST(fields2cover_utils_spline, init) {
   EXPECT_NEAR(cs3(1.5), cs3(1.5), 1e-3);
 }
 
-
+TEST(fields2cover_utils_spline, passes_through_its_points) {
+  for (double first_step : {0.5, 1.0, 5.0}) {
+    const std::vector<double> x {
+      0, first_step, first_step + 1, first_step + 2, first_step + 3};
+    const std::vector<double> y {0, 1, 0, 1, 0};
+    f2c::CubicSpline cs(x, y);
+    for (size_t i = 0; i < x.size(); ++i) {
+      // From both sides, so there is no jump between two segments either.
+      EXPECT_NEAR(cs(x[i] - 1e-9), y[i], 1e-7) << "before point " << i;
+      EXPECT_NEAR(cs(x[i]), y[i], 1e-9) << "at point " << i;
+      EXPECT_NEAR(cs(x[i] + 1e-9), y[i], 1e-7) << "after point " << i;
+    }
+  }
+}
