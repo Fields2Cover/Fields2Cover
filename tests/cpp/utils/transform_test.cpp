@@ -188,6 +188,49 @@ TEST(fields2cover_utils_transformer, convert_types) {
   EXPECT_NEAR(returned_path2[0].point.getY(), 51.51238564279176, 1e-3);
 }
 
+TEST(fields2cover_utils_transformer, path_keeps_its_headings) {
+  F2CField field {F2CCells(F2CCell(F2CLinearRing({
+    F2CPoint(690000, 5760000), F2CPoint(690100, 5760000),
+    F2CPoint(690100, 5760100), F2CPoint(690000, 5760000)})))};
+  field.setEPSGCoordSystem(32631);
+
+  // Two swaths joined by a turn with a reverse leg, whose last state has no
+  // length.
+  const auto backward = f2c::types::PathDirection::BACKWARD;
+  const auto forward = f2c::types::PathDirection::FORWARD;
+  const auto turn = f2c::types::PathSectionType::TURN;
+  F2CPath path;
+  path.addState(F2CPoint(0, 0), 0.5 * M_PI, 10.0);
+  path.addState(F2CPoint(0, 10), 0.5 * M_PI, 2.0, forward, turn);
+  path.addState(F2CPoint(0, 12), 0.25 * M_PI, 4.0, backward, turn);
+  path.addState(path.atEnd(), 1.5 * M_PI, 0.0, forward, turn);
+  path.addState(path.atEnd(), 1.5 * M_PI, 9.0);
+
+  // In the same CRS, nothing but the reference point changes.
+  auto same = f2c::Transform::transformPathWithFieldRef(
+      path, field, "EPSG:32631");
+  ASSERT_EQ(same.size(), path.size() + 1);
+  for (size_t i = 0; i < path.size(); ++i) {
+    EXPECT_NEAR(F2CPoint::getAngleDiffAbs(same[i].angle, path[i].angle),
+        0.0, 1e-6) << "state " << i;
+    EXPECT_NEAR(same[i].len, path[i].len, 1e-6) << "state " << i;
+  }
+
+  // In any CRS, each state has to end where the next one starts, and the
+  // last one has to keep the heading of the swath it finishes.
+  for (const std::string crs : {"EPSG:32631", "EPSG:4326", "EPSG:28992"}) {
+    auto moved = f2c::Transform::transformPathWithFieldRef(path, field, crs);
+    for (size_t i = 0; i + 1 < moved.size(); ++i) {
+      EXPECT_NEAR(moved[i].atEnd().distance(moved[i + 1].point), 0.0, 1e-6)
+        << crs << ", state " << i;
+    }
+    EXPECT_NEAR(F2CPoint::getAngleDiffAbs(
+        moved.back().angle, moved[4].angle), 0.0, 1e-5) << crs;
+    EXPECT_NEAR(F2CPoint::getAngleDiffAbs(
+        moved[3].angle, moved[4].angle), 0.0, 1e-5) << crs;
+  }
+}
+
 TEST(fields2cover_utils_transformer, convert_to_field_crs_without_prev_crs) {
   F2CField field {F2CCells(F2CCell(F2CLinearRing({
     F2CPoint(5, 5), F2CPoint(15, 5), F2CPoint(15, 15), F2CPoint(5, 5)})))};

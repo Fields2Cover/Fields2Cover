@@ -60,15 +60,24 @@ F2CPath Transform::transformPathWithFieldRef(const F2CPath& path,
   }
 
   auto coords = generateCoordTransf(field.getCRS(), coord_sys_to);
-  for (auto&& s : new_path) {
-    s.point = s.point + field.getRefPoint();
-    s.point->transform(coords.get());
-  }
-  for (size_t i = 0; i < new_path.size() - 1; ++i) {
-    new_path[i].len = new_path[i].point.distance(new_path[i+1].point);
-    new_path[i].angle = (new_path[i+1].point - new_path[i].point).getAngleFromPoint();
-  }
+  auto transformPoint = [&field, &coords] (const F2CPoint& p) {
+    F2CPoint abs_p = p + field.getRefPoint();
+    abs_p->transform(coords.get());
+    return abs_p;
+  };
 
+  for (auto&& s : new_path) {
+    // A heading is not an angle between two states: it looks away from the
+    // next one in reverse, and a state without length has no next one. Follow
+    // a point 1 m ahead through the transformation instead.
+    const F2CPoint ahead = transformPoint(
+        s.point + F2CPoint(cos(s.angle), sin(s.angle)));
+    s.point = transformPoint(s.point);
+    s.angle = (ahead - s.point).getAngleFromPoint();
+  }
+  for (size_t i = 0; i + 1 < new_path.size(); ++i) {
+    new_path[i].len = new_path[i].point.distance(new_path[i+1].point);
+  }
 
   return new_path;
 }
