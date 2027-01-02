@@ -15,13 +15,14 @@ double Overlaps::computeCost(const F2CCell& poly, const F2CSwaths& swaths) {
 double Overlaps::computeCost(const F2CCells& poly, const F2CSwaths& swaths) {
   double area_overlaped {0.0};
   std::vector<F2CCells> areas;
-  for (int i = swaths.size() - 1; i >= 0; --i) {
-    areas.emplace_back(swaths[i].areaCovered(poly));
-    for (int j = i + 1; j < areas.size(); ++j) {
-      if (areas[i].intersects(areas[j])) {
-        area_overlaped += F2CCells(areas[i]).intersection(areas[j]).area();
+  for (const auto& swath : swaths) {
+    const F2CCells area = swath.areaCovered(poly);
+    for (const auto& other : areas) {
+      if (area.intersects(other)) {
+        area_overlaped += area.intersection(other).area();
       }
     }
+    areas.emplace_back(area);
   }
   return area_overlaped / poly.area();
 }
