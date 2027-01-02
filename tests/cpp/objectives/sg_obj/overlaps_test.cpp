@@ -58,6 +58,24 @@ TEST(fields2cover_obj_overlaps, computeCost_cost) {
   EXPECT_EQ(overlap.computeCostWithMinimizingSign(fields, swaths_overlap_050_3), 0.5);
 }
 
+TEST(fields2cover_obj_overlaps, every_pair_of_swaths_counts) {
+  // n swaths along y, 1 m apart and 1.25 m wide, so neighbours share 0.25 m.
+  const double length {10.0};
+  for (int n = 2; n <= 7; ++n) {
+    F2CSwaths swaths;
+    for (int i = 0; i < n; ++i) {
+      swaths.emplace_back(F2CLineString({
+          F2CPoint(i + 0.5, 0.0), F2CPoint(i + 0.5, length)}), 1.25, i);
+    }
+    F2CCell field(F2CLinearRing({F2CPoint(0, 0), F2CPoint(n, 0),
+        F2CPoint(n, length), F2CPoint(0, length), F2CPoint(0, 0)}));
+
+    f2c::obj::Overlaps overlap;
+    EXPECT_NEAR(overlap.computeCost(field, swaths) * field.area(),
+        0.25 * length * (n - 1), 1e-7) << "with " << n << " swaths";
+  }
+}
+
 TEST(fields2cover_obj_overlaps, params_check) {
   f2c::obj::Overlaps objective;
 
